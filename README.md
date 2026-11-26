@@ -1,10 +1,10 @@
 # Simulasi prediksi penyakit jantung
 
-Aplikasi Streamlit satu halaman yang memperlihatkan langkah demi langkah cara model Decision Tree dan Random Forest mengubah 13 parameter pasien menjadi keputusan akhir.
+Aplikasi Streamlit yang memperlihatkan langkah demi langkah cara model Decision Tree dan Random Forest mengubah 13 parameter pasien menjadi keputusan akhir.
 
-## Struktur proyek
+## Struktur repositori
 
-- `app.py`: halaman utama Streamlit untuk masukan pasien, keputusan, diagram interaktif, dan tabel jalur.
+- `app.py`: halaman utama Streamlit untuk masukan pasien, keputusan, diagram pohon, dan tabel jalur.
 - `src/data.py`: pembacaan `data/heart.csv`, kamus fitur, pemformat angka Indonesia, penghapusan duplikat, pembagian data 80/20, dan SMOTE.
 - `src/models.py`: pelatihan enam skenario model, penelusuran jalur keputusan, penghitungan suara hutan, dan pemeriksaan kebocoran data uji.
 - `src/diagram.py`: penghitungan tata letak pohon dan pembuatan diagram Altair interaktif.
@@ -14,6 +14,14 @@ Aplikasi Streamlit satu halaman yang memperlihatkan langkah demi langkah cara mo
 
 Gunakan Python 3.10 atau lebih baru. Pasang paket yang terdaftar di `requirements.txt`:
 
+### Windows (PowerShell)
+```bash
+py -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+### Linux dan macOS
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
