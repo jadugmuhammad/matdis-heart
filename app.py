@@ -133,11 +133,11 @@ def _render_sidebar(
             label_visibility="collapsed",
         )
 
-        with st.expander("Pengaturan model", expanded=False):
+        with st.expander("Pengaturan model", expanded=True):
             preprocessing = st.selectbox(
                 "Praproses data",
                 options=["Hapus duplikat", "Hapus duplikat + SMOTE", "Data mentah"],
-                index=0,
+                index=2,
             )
 
         scenario_id = SCENARIO_LOOKUP[(model_family, preprocessing)]
