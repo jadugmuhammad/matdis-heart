@@ -24,30 +24,49 @@ st.markdown(
     <style>
     .decision-card {
         padding: 1rem 1.25rem;
-        border-radius: 6px;
-        border: 1px solid #D6D1C7;
-        border-left-width: 6px;
+        border-radius: 8px;
+        border: 1.5px solid #D6D1C7;
         background-color: #FFFFFF;
-        margin-bottom: 0.5rem;
+        margin-bottom: 0.75rem;
     }
     .decision-card--positive {
-        border-left-color: #B42318;
-        background-color: #FEF3F2;
+        border-color: #FECACA;
+        background-color: #FEF2F2;
     }
     .decision-card--negative {
-        border-left-color: #0F766E;
+        border-color: #A7F3D0;
         background-color: #ECFDF5;
     }
+    .decision-card__eyebrow {
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: #6B7280;
+        margin: 0 0 0.25rem 0;
+    }
+    .decision-card--positive .decision-card__eyebrow { color: #991B1B; }
+    .decision-card--negative .decision-card__eyebrow { color: #065F46; }
     .decision-card__title {
-        font-size: 1.35rem;
+        font-size: 1.25rem;
         font-weight: 700;
         color: #1F242B;
         margin: 0;
+        line-height: 1.4;
     }
     .disclaimer-text {
-        font-size: 0.9rem;
-        color: #3E4652;
-        margin: 0 0 1.25rem 0;
+        font-size: 0.85rem;
+        color: #6B7280;
+        margin: 0 0 1.5rem 0;
+        font-style: italic;
+    }
+    .section-label {
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: #6B7280;
+        margin: 0 0 0.5rem 0;
     }
     </style>
     """,
@@ -106,10 +125,12 @@ def _render_sidebar(
     patient_values: dict[str, float | int] = {}
 
     with st.sidebar:
+        st.markdown("### Model")
         model_family = st.radio(
             "Keluarga model",
             options=["Decision Tree", "Random Forest"],
             index=0,
+            label_visibility="collapsed",
         )
 
         with st.expander("Pengaturan model", expanded=False):
@@ -126,14 +147,13 @@ def _render_sidebar(
             test_count = len(scenario.X_test)
             seen_ratio = scenario.seen_in_train / test_count if test_count else 0.0
             st.warning(
-                f"Pada split data mentah, {format_int(scenario.seen_in_train)} dari {format_int(test_count)} "
+                f"{format_int(scenario.seen_in_train)} dari {format_int(test_count)} "
                 f"baris uji ({format_percent(seen_ratio, 1)}) punya salinan persis di data latih. "
-                "Akurasi tinggi pada model ini berasal dari hafalan baris yang sama dan tidak mencerminkan "
-                "kemampuan pada pasien baru."
+                "Akurasi model ini mencerminkan hafalan, bukan kemampuan pada pasien baru."
             )
 
         st.divider()
-        st.header("Parameter pasien")
+        st.markdown("### Parameter pasien")
         for spec in FEATURE_SPECS:
             info = bounds[spec.name]
             if spec.input_kind == "categorical":
@@ -186,28 +206,33 @@ def main() -> None:
 
     patient_df, model_family, scenario = _render_sidebar(raw_df, scenarios, feature_names)
 
+    st.title("Simulasi prediksi penyakit jantung")
+
     prediction = int(scenario.model.predict(patient_df)[0])
     if prediction == 1:
         card_class = "decision-card decision-card--positive"
-        decision_text = "Terindikasi penyakit jantung (kelas 1)"
+        eyebrow = "Hasil prediksi"
+        decision_text = "Terindikasi penyakit jantung"
     else:
         card_class = "decision-card decision-card--negative"
-        decision_text = "Tidak terindikasi penyakit jantung (kelas 0)"
+        eyebrow = "Hasil prediksi"
+        decision_text = "Tidak terindikasi penyakit jantung"
 
     st.markdown(
         f'<div class="{card_class}" role="status" aria-live="polite">'
+        f'<p class="decision-card__eyebrow">{eyebrow}</p>'
         f'<p class="decision-card__title">{decision_text}</p>'
         f"</div>",
         unsafe_allow_html=True,
     )
     st.markdown(
         '<p class="disclaimer-text">'
-        "Aplikasi ini proyek pembelajaran. Hasilnya bukan diagnosis medis dan tidak menggantikan pemeriksaan oleh dokter."
+        "Aplikasi ini proyek pembelajaran. Hasilnya bukan diagnosis medis dan tidak menggantikan pemeriksaan dokter."
         "</p>",
         unsafe_allow_html=True,
     )
 
-    st.subheader("Proses keputusan")
+    st.subheader("Bagaimana model memutuskan")
 
     if model_family == "Decision Tree":
         path_info = explain_path(
@@ -228,8 +253,7 @@ def main() -> None:
         )
         st.altair_chart(chart, width="stretch")
         st.caption(
-            "Gunakan gulir tetikus untuk memperbesar, seret untuk menggeser diagram, "
-            "dan arahkan kursor ke simpul untuk melihat rinciannya."
+            "Shift\u00a0+\u00a0gulir untuk memperbesar · seret untuk menggeser · arahkan kursor ke simpul untuk rinciannya."
         )
         st.dataframe(
             _build_path_table(path_info, show_sample_counts=True),
@@ -237,35 +261,41 @@ def main() -> None:
             hide_index=True,
         )
         st.caption(
-            "Daun pada pohon yang tumbuh penuh hampir selalu berisi satu kelas saja, "
-            "sehingga proporsi kelas di daun tidak menunjukkan tingkat keyakinan model."
+            "Ya = cabang kiri, Tidak = cabang kanan. "
+            "Daun pohon yang tumbuh penuh hampir selalu berisi satu kelas, "
+            "sehingga proporsi di daun bukan ukuran keyakinan model."
         )
     else:
         votes = forest_votes(scenario.model, patient_df)
         n_trees = len(scenario.model.estimators_)
+
         col_votes, col_proba = st.columns(2)
         with col_votes:
             st.metric(
                 label=f"Suara dari {n_trees} pohon",
-                value=f"{votes['votes_class_1']} kelas 1 | {votes['votes_class_0']} kelas 0",
+                value=f"{votes['votes_class_1']} terindikasi · {votes['votes_class_0']} tidak",
             )
         with col_proba:
             st.metric(
-                label="Probabilitas rata-rata kelas 1",
+                label="Probabilitas rata-rata (kelas 1)",
                 value=format_percent(votes["mean_proba_class_1"], 2),
             )
 
-        st.write(
-            "Scikit-learn mengambil keputusan akhir dari rata-rata probabilitas seluruh pohon, "
-            "bukan suara terbanyak, meski pada pohon yang tumbuh penuh keduanya hampir selalu sama."
+        st.caption(
+            "Keputusan akhir diambil dari rata-rata probabilitas seluruh pohon, "
+            "bukan suara terbanyak. Pada pohon yang tumbuh penuh keduanya hampir selalu sama."
         )
 
-        tree_number = st.slider(
+        st.write("---")
+
+        tree_preds = votes["tree_predictions"]
+        tree_number = st.selectbox(
             "Pohon ke-",
-            min_value=1,
-            max_value=n_trees,
-            value=1,
-            step=1,
+            options=range(1, n_trees + 1),
+            index=0,
+            format_func=lambda n: (
+                f"Pohon {n}"
+            ),
         )
         selected_tree = scenario.model.estimators_[tree_number - 1]
         tree_path = explain_path(
@@ -287,14 +317,14 @@ def main() -> None:
         )
         st.altair_chart(chart, width="stretch")
         st.caption(
-            "Gunakan gulir tetikus untuk memperbesar, seret untuk menggeser diagram, "
-            "dan arahkan kursor ke simpul untuk melihat rinciannya."
+            "Shift\u00a0+\u00a0gulir untuk memperbesar · seret untuk menggeser · arahkan kursor ke simpul untuk rinciannya."
         )
         st.dataframe(
             _build_path_table(tree_path, show_sample_counts=False),
             width="stretch",
             hide_index=True,
         )
+        st.caption("Ya = cabang kiri, Tidak = cabang kanan.")
 
     total_rows = len(raw_df)
     dedup_rows = len(raw_df.drop_duplicates())
@@ -303,21 +333,21 @@ def main() -> None:
     train_rows = len(scenario.X_train)
     single_flip_shift = (1.0 / test_rows) * 100.0 if test_rows else 0.0
 
-    with st.expander("Tentang model", expanded=False):
-        st.write(f"Skenario aktif: {scenario.spec.label}.")
+    with st.expander("Tentang model ini", expanded=False):
+        st.write(f"Skenario: {scenario.spec.label}.")
         st.write(f"Akurasi pada data uji: {format_percent(scenario.accuracy, 2)}.")
         st.write(
-            f"Jumlah baris latih {format_int(train_rows)} dan baris uji {format_int(test_rows)}."
+            f"Data latih {format_int(train_rows)} baris, data uji {format_int(test_rows)} baris."
         )
         if scenario.oob_score is not None:
-            st.write(f"Skor OOB Random Forest: {format_decimal(scenario.oob_score, 4)}.")
+            st.write(f"Skor OOB: {format_decimal(scenario.oob_score, 4)}.")
         st.write(
-            f"Karena data uji hanya berisi {format_int(test_rows)} baris, "
-            f"perubahan satu prediksi menggeser akurasi sekitar {format_decimal(single_flip_shift, 2)} poin persentase."
+            f"Dengan {format_int(test_rows)} baris uji, satu prediksi yang berubah "
+            f"menggeser akurasi sekitar {format_decimal(single_flip_shift, 2)} poin persentase."
         )
         st.write(
-            f"Dataset asli berisi {format_int(total_rows)} baris dan {format_int(duplicate_rows)} di antaranya adalah duplikat, "
-            f"menyisakan {format_int(dedup_rows)} baris unik."
+            f"Dataset asli berisi {format_int(total_rows)} baris. "
+            f"{format_int(duplicate_rows)} di antaranya duplikat, menyisakan {format_int(dedup_rows)} baris unik."
         )
 
 

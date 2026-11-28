@@ -375,8 +375,13 @@ def tree_chart(
             edge_labels,
         )
         .properties(height=450, width="container")
-        .interactive()
-        .configure_view(strokeWidth=0)
+        .add_params(
+            alt.selection_interval(
+                bind="scales",
+                zoom="wheel![event.shiftKey]",
+            )
+        )
+        .configure_view(strokeWidth=1, stroke="#D6D1C7", cornerRadius=8)
         .configure_axis(grid=False, domain=False, ticks=False, labels=False, title=None)
     )
     return chart
