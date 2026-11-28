@@ -294,7 +294,7 @@ def main() -> None:
             options=range(1, n_trees + 1),
             index=0,
             format_func=lambda n: (
-                f"Pohon {n}"
+                f"{n}"
             ),
         )
         selected_tree = scenario.model.estimators_[tree_number - 1]
